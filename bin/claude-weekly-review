@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""直近の Claude Code の会話のうち、open な Issue に紐づくものを Markdown にする。
+"""直近の Claude Code の会話を、open な Issue ごとに Markdown にする。Issue に紐づかない会話は「その他」にまとめる。
 
 処理本体は claude/lib/weekly_review.py にある。このファイルは引数の解釈だけを行う。
 """
@@ -22,7 +22,7 @@ AGENT_PYTHON = "/usr/bin/python3"
 
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(
-        description="直近の Claude Code の会話のうち、open な Issue に紐づくものを Markdown にする。",
+        description="直近の Claude Code の会話を、open な Issue ごとに Markdown にする。Issue に紐づかない会話は「その他」にまとめる。",
         epilog="出力には会話の抜粋が含まれる。リポジトリの外に置くこと。",
     )
     sub = parser.add_subparsers(dest="command")
@@ -57,11 +57,15 @@ def run(args):
     now = datetime.now()
     sessions = weekly_review.collect_sessions(PROJECTS, args.days)
     groups = weekly_review.group_by_issue(sessions)
-    text = weekly_review.render_markdown(groups, now, args.days)
+    others = weekly_review.without_issue(sessions)
+    text = weekly_review.render_markdown(groups, now, args.days, others)
     path = weekly_review.write_report(text, args.out, now)
     print(path)
     if args.notify:
-        weekly_review.notify("作業途中の Issue: %d 件。/last-week で確認できます。" % len(groups))
+        weekly_review.notify(
+            "作業途中の Issue: %d 件、Issue なしの会話: %d 件。/last-week で確認できます。"
+            % (len(groups), len(others))
+        )
 
 
 def install(args):

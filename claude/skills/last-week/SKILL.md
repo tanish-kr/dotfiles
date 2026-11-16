@@ -16,7 +16,8 @@ description: Use when the user asks what they were working on last week, which C
    - 各会話のタイトル、最終日時、ブランチ
    - 最後の応答の抜粋から読み取れる「どこまで済んだか / 次に何をするか」を 1〜2 行で
    - 再開コマンド（ファイルにある `cd ... && claude --resume ...` をそのまま）
-3. 最後に、どの Issue から再開するか利用者に聞く。
+3. 末尾の「その他（Issue なし）」に会話があれば、Issue の後に同じ項目で示す。Issue の URL の行は無い。
+4. 最後に、どの Issue（または「その他」のどの会話）から再開するか利用者に聞く。
 
 ## 注意
 

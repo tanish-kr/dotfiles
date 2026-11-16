@@ -215,6 +215,33 @@ class TestGroupByIssue(unittest.TestCase):
         self.assertEqual(calls, [ISSUE])
 
 
+class TestWithoutIssue(unittest.TestCase):
+    def session(self, sid, prompt, last_at):
+        return {"session_id": sid, "first_prompt": prompt, "last_at": last_at}
+
+    def test_keeps_only_sessions_without_issue_newest_first(self):
+        sessions = [
+            self.session("a", "Issue なし", "2026-10-20T01:00:00Z"),
+            self.session("b", ISSUE, "2026-10-21T01:00:00Z"),
+            self.session("c", None, "2026-10-22T01:00:00Z"),
+            self.session("d", "https://github.com/acme/tracker/pull/5", "2026-10-23T01:00:00Z"),
+        ]
+        result = weekly_review.without_issue(sessions)
+        self.assertEqual([s["session_id"] for s in result], ["d", "a"])
+
+    def test_drops_sessions_without_prompt(self):
+        result = weekly_review.without_issue([self.session("a", None, "1")])
+        self.assertEqual(result, [])
+
+    def test_drops_last_week_sessions(self):
+        sessions = [
+            self.session("a", command("last-week"), "1"),
+            self.session("b", command("commit"), "2"),
+        ]
+        result = weekly_review.without_issue(sessions)
+        self.assertEqual([s["session_id"] for s in result], ["b"])
+
+
 class TestExcerpt(unittest.TestCase):
     def test_short_text_unchanged(self):
         self.assertEqual(weekly_review.excerpt("a\nb"), "a\nb")
@@ -255,6 +282,32 @@ class TestRenderMarkdown(unittest.TestCase):
     def test_empty(self):
         text = weekly_review.render_markdown([], datetime(2026, 10, 26, 9, 0), 7)
         self.assertIn("ありません", text)
+
+    def test_renders_others_after_issues(self):
+        groups = [{"url": ISSUE, "title": "Issue 題名", "known": True, "sessions": [
+            {"session_id": "abc", "title": "会話題名", "cwd": "/work/app", "branch": "main",
+             "last_at": None, "last_reply": None},
+        ]}]
+        others = [{"session_id": "xyz", "title": "Issue なしの会話", "cwd": "/work/other",
+                   "branch": "dev", "last_at": None, "last_reply": "途中まで"}]
+        text = weekly_review.render_markdown(groups, datetime(2026, 10, 26, 9, 0), 7, others)
+        self.assertIn("## その他（Issue なし）", text)
+        self.assertLess(text.index("## Issue 題名"), text.index("## その他（Issue なし）"))
+        self.assertIn("### Issue なしの会話", text)
+        self.assertIn("`cd /work/other && claude --resume xyz`", text)
+        self.assertIn("> 途中まで", text)
+
+    def test_others_only(self):
+        others = [{"session_id": "xyz", "title": None, "cwd": None, "branch": None,
+                   "last_at": None, "last_reply": None}]
+        text = weekly_review.render_markdown([], datetime(2026, 10, 26, 9, 0), 7, others)
+        self.assertIn("open な Issue に紐づく会話はありません", text)
+        self.assertIn("## その他（Issue なし）", text)
+        self.assertIn("`xyz`", text)
+
+    def test_no_others_section_when_empty(self):
+        text = weekly_review.render_markdown([], datetime(2026, 10, 26, 9, 0), 7, [])
+        self.assertNotIn("その他", text)
 
 
 class TestWriteReport(unittest.TestCase):

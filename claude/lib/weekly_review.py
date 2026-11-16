@@ -1,5 +1,6 @@
-"""直近の Claude Code の会話から、open な GitHub Issue に紐づくものを一覧にする。
+"""直近の Claude Code の会話を、open な GitHub Issue ごとに一覧にする。
 
+Issue に紐づかない会話は、末尾の「その他（Issue なし）」にまとめる。
 会話と Issue の対応は、最初のプロンプトに書かれた Issue URL だけで決める。
 ブランチ名の番号はどのリポジトリの Issue か特定できないので使わない。
 
@@ -24,6 +25,8 @@ SKIP_COMMANDS = {
     "clear", "exit", "compact", "resume", "mcp", "plugin", "model", "config",
     "login", "logout", "help", "status", "cost", "permissions", "doctor", "fast",
 }
+# 一覧を見るためだけの会話。Issue なしの「その他」に出しても作業の再開先にならない。
+REVIEW_COMMANDS = {"last-week"}
 # コマンドの出力やシェル実行の記録は利用者のプロンプトではない。
 SKIP_PREFIXES = ("<local-command", "<bash-input", "<bash-stdout", "<bash-stderr")
 
@@ -172,6 +175,27 @@ def group_by_issue(sessions, fetch=gh_issue):
     return groups
 
 
+def is_review_only(prompt):
+    """一覧を見るコマンドで始まった会話か。"""
+    match = COMMAND_RE.search(prompt)
+    return bool(match) and match.group(1).strip() in REVIEW_COMMANDS
+
+
+def without_issue(sessions):
+    """最初のプロンプトに Issue URL が無い会話を、新しい順に返す。
+
+    プロンプトが取れなかった会話と、一覧を見るだけの会話は作業の再開先にならないので除く。
+    """
+    others = []
+    for info in sessions:
+        prompt = info.get("first_prompt")
+        if not prompt or find_issues(prompt) or is_review_only(prompt):
+            continue
+        others.append(info)
+    others.sort(key=lambda s: s.get("last_at") or "", reverse=True)
+    return others
+
+
 def excerpt(text, max_lines=8, max_chars=600):
     """長い応答の先頭だけを残す。"""
     text = (text or "").strip()
@@ -199,15 +223,32 @@ def quote(text):
     return "\n".join("> " + line if line else ">" for line in text.splitlines())
 
 
-def render_markdown(groups, generated_at, days):
-    """一覧を Markdown にする。"""
+def render_session(info):
+    """会話 1 件を Markdown の行にする。"""
+    out = [
+        "### %s" % (info.get("title") or "(無題)"),
+        "",
+        "- session: `%s`" % info["session_id"],
+        "- 最終: %s" % format_time(info.get("last_at")),
+        "- 場所: `%s` (%s)" % (info.get("cwd") or "-", info.get("branch") or "-"),
+    ]
+    if info.get("cwd"):
+        out.append("- 再開: `cd %s && claude --resume %s`" % (info["cwd"], info["session_id"]))
+    out.append("")
+    if info.get("last_reply"):
+        out.append(quote(excerpt(info["last_reply"])))
+        out.append("")
+    return out
+
+
+def render_markdown(groups, generated_at, days, others=None):
+    """一覧を Markdown にする。others は Issue に紐づかない会話で、末尾にまとめて出す。"""
     out = [
         "# 作業途中の会話 (%s 作成, 直近 %d 日)" % (generated_at.strftime("%Y-%m-%d %H:%M"), days),
         "",
     ]
     if not groups:
         out += ["open な Issue に紐づく会話はありません。", ""]
-        return "\n".join(out)
     for group in groups:
         title = group["title"] or "(題名を取得できませんでした)"
         out.append("## %s" % title)
@@ -215,17 +256,11 @@ def render_markdown(groups, generated_at, days):
         out.append(group["url"] + ("" if group["known"] else " (状態不明: gh で取得できませんでした)"))
         out.append("")
         for info in group["sessions"]:
-            out.append("### %s" % (info.get("title") or "(無題)"))
-            out.append("")
-            out.append("- session: `%s`" % info["session_id"])
-            out.append("- 最終: %s" % format_time(info.get("last_at")))
-            out.append("- 場所: `%s` (%s)" % (info.get("cwd") or "-", info.get("branch") or "-"))
-            if info.get("cwd"):
-                out.append("- 再開: `cd %s && claude --resume %s`" % (info["cwd"], info["session_id"]))
-            out.append("")
-            if info.get("last_reply"):
-                out.append(quote(excerpt(info["last_reply"])))
-                out.append("")
+            out += render_session(info)
+    if others:
+        out += ["## その他（Issue なし）", ""]
+        for info in others:
+            out += render_session(info)
     return "\n".join(out)
 
 
