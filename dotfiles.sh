@@ -17,6 +17,7 @@ dotfiles+=("$(pwd)/emacs/.emacs.d")
 dotfiles+=($(pwd)/bin/*)
 dotfiles+=("$(pwd)/ssh/rc")
 dotfiles+=("$(pwd)/nvim")
+dotfiles+=("$(pwd)/cmux/.config/cmux/cmux.json")
 dotfiles+=("$(pwd)/vscode/*.json")
 
 home_dotsfile=($(find $HOME -maxdepth 1 -regex ".*\/\..*" \
@@ -54,6 +55,9 @@ set() {
         mkdir $HOME/.config
         ln -svf $file_name $HOME/.config/nvim
       fi
+    elif [[ $file_name =~ "cmux" ]]; then
+      mkdir -p $HOME/.config/cmux
+      ln -svf $file_name $HOME/.config/cmux
     elif [[ $file_name =~ "vscode" ]]; then
       if [ "$(uname)" == 'Darwin' ]; then
         ln -svf $file_name "$HOME/Library/Application Support/Code/User"

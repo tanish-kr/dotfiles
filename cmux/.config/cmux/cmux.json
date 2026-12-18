@@ -1,0 +1,39 @@
+{
+  "$schema": "https://raw.githubusercontent.com/manaflow-ai/cmux/main/web/data/cmux.schema.json",
+  "schemaVersion": 1,
+
+  // JSONC。ここに書いたキーだけがファイル管理になり、書いていないキーは Settings の値を使う
+
+  "shortcuts": {
+    // tmux（prefix = C-t）に寄せた割り当て
+    // C-t を prefix にするため、素の C-t はシェルに届かない
+    "bindings": {
+      "focusLeft": ["ctrl+t", "h"],
+      "focusDown": ["ctrl+t", "j"],
+      "focusUp": ["ctrl+t", "k"],
+      "focusRight": ["ctrl+t", "l"],
+
+      "splitRight": ["ctrl+t", "shift+5"],
+      "splitDown": ["ctrl+t", "shift+quote"],
+
+      // Workspace（左のサイドバー）を tmux の window に見立てる
+      // newTab は新しい Workspace を作る操作（初期値 cmd+n）
+      "newTab": ["ctrl+t", "c"],
+      "nextSidebarTab": ["ctrl+t", "n"],
+      "prevSidebarTab": ["ctrl+t", "p"],
+      "selectWorkspaceByNumber": ["ctrl+t", "1"],
+      "goToWorkspace": ["ctrl+t", "w"],
+      "renameWorkspace": ["ctrl+t", "comma"],
+      "closeWorkspace": ["ctrl+t", "shift+7"],
+
+      // ペイン内のタブ（Surface）は初期値のまま。x は tmux の kill-pane に合わせて閉じる
+      "closeTab": ["ctrl+t", "x"],
+
+      "toggleSplitZoom": ["ctrl+t", "z"],
+      "toggleTerminalCopyMode": ["ctrl+t", "space"],
+      "reloadConfiguration": ["ctrl+t", "r"]
+
+      // リサイズは初期値の ctrl+shift+h/j/k/l のまま（2 打鍵にすると押しっぱなしで連続リサイズできない）
+    }
+  }
+}
